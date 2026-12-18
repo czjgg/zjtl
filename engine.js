@@ -16,13 +16,13 @@ const Reef = (() => {
   function start(seed=42) {
     const s={turn:0,score:0,energy:91,fire:1,ice:1,frozen:false,over:false,
       slots:Array(13).fill(null),foes:[],seed,
-      rules:{pass:false,spawn:true}}
+      rules:{capacity:1,spawn:true}}
     s.slots[1]=unit('bolt')
     add(s,'giant',1,0,4)
     add(s,'fish',4,0)
     return s
   }
-  const open=(s,i)=> Number.isInteger(i) && i>=0 && (i<=10 || (i===11 && s.score>=1000) || (i===12 && s.rules.pass))
+  const open=(s,i)=> Number.isInteger(i) && i>=0 && i<10+s.rules.capacity
   function action(s,i,j) {
     if(s.over || !s.energy || !open(s,i) || !open(s,j) || j>=10 || i===j) return ''
     const a=s.slots[i], b=s.slots[j]

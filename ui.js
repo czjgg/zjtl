@@ -98,7 +98,7 @@ function render(note=''){
     const p=s.slots[i],b=cell(i<10?'deck':'bench',p?.type,'Lv.'+p?.level)
     if(!R.open(s,i)){
       b.classList.add('locked')
-      b.textContent=i===11?'1000 分':'战令'
+      b.textContent='未开启'
       continue
     }
     if(p)b.title=names[p.type]+' · 攻击 '+R.power(s,p)
@@ -174,14 +174,13 @@ for(const [k,title] of Object.entries({turn:'回合',energy:'饮料',score:'积�
   $('values').append(label)
   $('v'+k).onchange=()=>{
     const v=num('v'+k)
-    if(k==='score'&&v<1000&&s.slots[11])return render('请先清空第二休息区位')
     save();s[k]=v;render()
   }
 }
-for(const k of ['spawn','pass'])$(k).onchange=()=>{
-  if(k==='pass'&&s.slots[12])return render('请先移走休息区第 3 格的伙伴，再关闭战令解锁')
+for(const k of ['spawn','capacity'])$(k).onchange=()=>{
+  if(k==='capacity'&&s.slots.slice(10+Number($(k).value)).some(Boolean))return render('请先移走即将关闭的格子里的伙伴')
   save()
-  s.rules[k]=$(k).type==='checkbox'?$(k).checked:$(k).value
+  s.rules[k]=k==='spawn'?$(k).checked:Number($(k).value)
   sel=null;render()
 }
 $('fire').onclick=()=>{sel=sel==='fire'?null:'fire';render()}

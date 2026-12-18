@@ -147,12 +147,15 @@ test('贯穿跳过道具',()=>{
  R.add(s,'fish',0,1)
  a.deepEqual(go(s).foes.map(e=>e.type),['box'])
 })
-test('休息区满员与积分解锁',()=>{
+test('休息区手动选择，积分不影响容量',()=>{
  const s=board()
  s.slots[10]=R.unit('wave')
  R.add(s,'box',0,2)
  a.equal(go(s).slots[11],null)
  s.score=990
+ a.equal(go(s).slots[11],null)
+ s.score=0
+ s.rules.capacity=2
  a.equal(go(s).slots[11].type,'wave')
 })
 test('合成后立即攻击，10级封顶',()=>{

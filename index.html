@@ -32,9 +32,39 @@ h3{font-size:14px;margin:0 0 10px}.bar{font-size:12px;color:#ecc68c;margin:10px 
 .cell.hint::after{content:attr(data-tag);position:absolute;top:0;left:0;background:var(--accent);color:#10272f;font:bold 12px/20px system-ui;width:20px;border-radius:7px 0}
 #tip{color:#ffdc91;margin:5px 0 12px;font-weight:600}
 #tip small{display:block;letter-spacing:0;font-weight:400;margin-top:4px}
+#capture{width:min(920px,97vw);max-height:95dvh;background:#10272f;color:inherit;border:1px solid #547576;border-radius:16px;padding:15px}
+#capture::backdrop{background:#061318dc}
+#capture canvas{display:block;max-width:100%;max-height:74dvh;margin:auto;cursor:crosshair}
+#capture .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;margin-top:10px}
+#capture button{padding:6px 9px}
+#capture .on,#applyShot{background:#90e8d0;color:#10272f}
+#capture .row{justify-content:flex-start}
+#shotNote{color:#ffcf75}
+@media(max-width:690px){#capture .layout{display:block}#capture canvas{max-height:49dvh}#capture{padding:9px}}
 </style>
 <main>
-<header><h1>走江踏浪</h1><div class="row"><button id="undo">↶ 撤销</button><button id="restart">重新开局</button><button id="edit">编辑棋盘</button></div></header>
+<header><h1>走江踏浪</h1><div class="row"><button id="importShot">导入截图</button><button id="undo">↶ 撤销</button><button id="restart">重新开局</button><button id="edit">编辑棋盘</button></div></header>
+<dialog id="capture" aria-label="导入游戏截图">
+<header><h3>从截图导入 · 本地处理</h3><button id="cancelShot">取消</button></header>
+<div class="layout">
+<div><canvas id="preview" width="400" height="120"></canvas></div>
+<div>
+<div class="row"><button id="chooseShot">选择图片</button><input hidden id="shotFile" type="file" accept="image/*"><button id="cropShot" disabled>重新定位</button></div>
+<p id="shotNote" role="status"></p>
+<button hidden id="reuseShot">沿用上次定位</button>
+<div id="review" hidden>
+<button id="guessShot">按颜色试填空格</button>
+<p>试填仅供参考，血量和等级默认 1。选画笔、填数值，再点截图标注。大型邪祟点左下格，误标可擦除。</p>
+<div id="brushes" class="row"></div>
+<label>血量 / 等级 <input id="shotNum" type="number" min="1" value="1"></label>
+<label>初始血量 <input id="shotMax" type="number" min="1" placeholder="同当前"></label>
+<p>休息区需手动补录。选李或秦画笔后点空位。</p>
+<div class="row" id="shotBench"></div>
+<label>积分 <input id="shotScore" type="number" min="0"></label>
+<label>休息区 <select id="shotCapacity"><option value="1">1 格</option><option value="2">2 格</option><option value="3">3 格</option></select></label>
+<p>导入将关闭随机刷怪，保留当前回合、饮料和符咒。下一步可继续编辑，完成编辑后显示推荐。</p>
+<button id="applyShot">导入并核对</button>
+</div></div></div></dialog>
 <section>
 <div>
 <div class="grid" id="sea"></div>
@@ -53,7 +83,7 @@ h3{font-size:14px;margin:0 0 10px}.bar{font-size:12px;color:#ecc68c;margin:10px 
 <label>剩余血量 <input id="hp" type="number" min="1" value="1"></label>
 <label>初始血量 <input id="maxhp" type="number" min="1" value="1"></label>
 <div id="values"></div>
-<div><label><input type="checkbox" id="pass"> 战令解锁休息区第 3 格</label></div>
+<label>休息区 <select id="capacity"><option value="1">1 格</option><option value="2">2 格</option><option value="3">3 格</option></select></label>
 <button id="clear">清空棋子</button>
 </div>
 <div id="msg" role="status"></div><div id="history"></div>
@@ -72,4 +102,4 @@ h3{font-size:14px;margin:0 0 10px}.bar{font-size:12px;color:#ecc68c;margin:10px 
 <p>邪祟和道具只从第一行进入。大型邪祟占 2×2 格。道具随队移动，越线消失。火焰符击杀计分。休息区可直接合成，不能换回。</p>
 </details>
 </aside></section></main>
-<script src="engine.js"></script><script src="solver.js"></script><script src="ui.js"></script></html>
+<script src="engine.js"></script><script src="solver.js"></script><script src="ui.js"></script><script src="capture.js"></script></html>
