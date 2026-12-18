@@ -13,6 +13,24 @@ powershell -NoProfile -File .\push.ps1 https://github.com/czjgg/zjtl.git
 
 也可直接运行 git remote add origin 和 git push -u origin main。首次推送按 Git Credential Manager 提示登录。脚本只推送已提交内容。
 
+## Windows 一键提交并发布
+
+本机配好 SSH 免密登录和服务器远程后，一条命令完成提交、推送 GitHub、同步服务器和发布：
+
+```powershell
+cd D:\exws
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy.ps1 "更新说明"
+```
+
+不带说明时自动使用当前时间戳。没有改动时只推送并重新发布。首次配置：
+
+```powershell
+git remote add deploy zjtl:/home/zjtl/repo
+ssh zjtl 'cd /home/zjtl/repo && git config receive.denyCurrentBranch updateInstead'
+```
+
+`zjtl` 是 `~/.ssh/config` 中指向 `lighthouse@服务器IP` 的主机别名。脚本不会在服务器执行 `git fetch`，不受服务器访问 GitHub 波动影响。
+
 ## 腾讯云首次部署
 
 适用标准 systemd + Nginx，配置目录 /etc/nginx/conf.d，默认独立 HTTP 端口 8088。请先确认该端口未使用。宝塔或自定义 Nginx 请只用发布脚本并在现有面板中配置网站根目录。未安装 Nginx 时安装系统包可能同时启用默认 80 端口站点。
