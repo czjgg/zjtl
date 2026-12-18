@@ -34,7 +34,7 @@ bash deploy/setup.sh 8088
 git clone -c core.sshCommand="ssh -i $HOME/.ssh/zjtl -o IdentitiesOnly=yes" git@github.com:czjgg/zjtl.git repo
 ```
 
-在腾讯云轻量应用服务器防火墙和系统防火墙中按需放行 TCP 8088。群友访问 http://服务器公网IP:8088/ 。该链接公开可访问，不包含登录或 HTTPS。站点目录 /var/www/zjtl 只放打包后的 index.html。安装脚本成功前会在本机检查页面。若系统使用 SELinux 或自行配置 Nginx，按日志检查端口与目录访问权限。
+在腾讯云轻量应用服务器防火墙和系统防火墙中按需放行 TCP 8088。群友访问 http://服务器公网IP:8088/ 。该链接公开可访问，不包含登录或 HTTPS。站点目录 /var/www/zjtl 只放打包后的 index.html。Nginx 按来源 IP 限流（平均 5 次/秒、突发 20、并发 8），只允许 GET/HEAD，其余路径直接断开连接；如需抵御分布式流量，仍需 CDN 或防火墙。安装脚本成功前会在本机检查页面。若系统使用 SELinux 或自行配置 Nginx，按日志检查端口与目录访问权限。
 
 ## 更新
 

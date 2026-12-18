@@ -28,14 +28,26 @@ elif [[ -e /var/www/zjtl/index.html ]] && ! grep -q '走江踏浪' /var/www/zjtl
 fi
 ZJTL_WEBROOT=/var/www/zjtl bash deploy/publish.sh
 sudo tee "$conf" >/dev/null <<EOF
+limit_req_zone \$binary_remote_addr zone=zjtl_req:10m rate=5r/s;
+limit_conn_zone \$binary_remote_addr zone=zjtl_conn:10m;
+
 server {
     listen $port;
     server_name _;
     root /var/www/zjtl;
+    server_tokens off;
+    access_log off;
     add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+    if (\$request_method !~ ^(GET|HEAD)\$) { return 444; }
+    limit_req zone=zjtl_req burst=20 nodelay;
+    limit_req_status 429;
+    limit_conn zjtl_conn 8;
+    limit_conn_status 429;
     location = / { try_files /index.html =404; }
     location = /index.html { }
-    location / { return 404; }
+    location = /favicon.ico { return 204; }
+    location / { return 444; }
 }
 EOF
 rollback() {
