@@ -15,6 +15,7 @@ marker='<script src="engine.js"></script><script src="solver.js"></script><scrip
 [[ $(tail -n 1 index.html) == "$marker" ]] || { echo '页面入口变更，请检查打包脚本'; exit 1; }
 {
   sed '$d' index.html
+  echo '<script>window.ReefBundled=true</script>'
   for file in engine.js solver.js ui.js capture.js; do
     [[ -s "$file" ]] || exit 1
     echo '<script>'

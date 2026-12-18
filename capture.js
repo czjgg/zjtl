@@ -294,4 +294,193 @@
     dialog.close()
     render('已导入。请核对积分、饮料、回合和符咒，再点“完成编辑”。')
   }
+  // 屏幕共享由用户发起。选区确认后只采样框内像素。
+  const region=$('region'),view=$('regionCanvas'),pen=view.getContext('2d')
+  const video=document.createElement('video')
+  video.muted=true
+  video.playsInline=true
+  const still=document.createElement('canvas'),sample=document.createElement('canvas')
+  sample.width=150
+  sample.height=240
+  const pixels=sample.getContext('2d',{willReadFrequently:true})
+  const status=msg=>$('watchNote').textContent=msg
+  let stream,tick,area,anchor,baseline,processed,since,sourceW,sourceH,previousBoard,updates=0
+  function stop(msg){
+    clearInterval(tick)
+    if(stream)stream.getTracks().forEach(track=>track.stop())
+    stream=null
+    video.srcObject=null
+    if(region.open)region.close()
+    $('watch').disabled=false
+    $('refreshNow').disabled=true
+    $('reframe').hidden=$('stopWatch').hidden=true
+    view.width=still.width=1
+    baseline=processed=area=anchor=null
+    status(msg)
+  }
+  $('stopWatch').onclick=$('abortRegion').onclick=()=>stop('已停止监看和共享。')
+  region.oncancel=()=>stop('已取消共享。')
+  window.addEventListener('pagehide',()=>stop('已停止监看。'))
+  $('watch').onclick=async()=>{
+    if(!window.isSecureContext||!navigator.mediaDevices?.getDisplayMedia){
+      status('当前环境无法共享屏幕。请用桌面浏览器打开 HTTPS 站点或本地单文件版，也可直接导入截图。')
+      $('offline').hidden=location.protocol!=='http:'||!window.ReefBundled
+      return
+    }
+    $('watch').disabled=true
+    status('请选择游戏窗口。共享期间浏览器可读取所选窗口，画面不会上传。')
+    try{
+      stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:10}},audio:false})
+      const track=stream.getVideoTracks()[0]
+      track.onended=()=>{if(stream?.getVideoTracks()[0]===track)stop('浏览器已结束共享。')}
+      video.srcObject=stream
+      await video.play()
+      if(video.srcObject!==stream||!stream)return
+      updates=0
+      frame()
+    }catch(e){
+      stop(e.name==='NotAllowedError'?'共享已取消或未获授权。':'无法读取共享画面，请重新选择游戏窗口。')
+    }
+  }
+  function frame(){
+    clearInterval(tick)
+    sourceW=video.videoWidth
+    sourceH=video.videoHeight
+    if(!sourceW||!sourceH)return stop('共享窗口没有画面，请重新选择。')
+    const scale=Math.min(1,1800/sourceW,1400/sourceH)
+    view.width=still.width=Math.round(sourceW*scale)
+    view.height=still.height=Math.round(sourceH*scale)
+    still.getContext('2d').drawImage(video,0,0,view.width,view.height)
+    pen.drawImage(still,0,0)
+    area=anchor=baseline=processed=previousBoard=null
+    $('startRegion').disabled=true
+    region.showModal()
+  }
+  $('reframe').onclick=frame
+  function coords(e){
+    const r=view.getBoundingClientRect()
+    const clamp=n=>Math.max(0,Math.min(1,n))
+    return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)]
+  }
+  view.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    anchor=coords(e)
+    view.setPointerCapture(e.pointerId)
+    $('startRegion').disabled=true
+  }
+  view.onpointermove=e=>{
+    if(!anchor||!e.isPrimary)return
+    const [x,y]=coords(e),[u,v]=anchor
+    area=[Math.min(x,u),Math.min(y,v),Math.abs(x-u),Math.abs(y-v)]
+    const rect=area.map((n,i)=>n*(i%2?view.height:view.width))
+    pen.drawImage(still,0,0)
+    pen.fillStyle='#04141cb0'
+    pen.fillRect(0,0,view.width,view.height)
+    if(rect[2]&&rect[3])pen.drawImage(still,...rect,...rect)
+    pen.strokeStyle='#7dffcf'
+    pen.lineWidth=3
+    pen.strokeRect(...rect)
+    $('startRegion').disabled=area[2]*sourceW<120||area[3]*sourceH<180
+  }
+  view.onpointerup=e=>{view.onpointermove(e);anchor=null}
+  view.onpointercancel=()=>{anchor=null;area=null;$('startRegion').disabled=true}
+  // 对比稳定期首帧，避免缓慢移动被当作静止。局部变化也要能触发，例如血量数字。
+  function changed(a,b){
+    if(!b)return true
+    let count=0
+    for(let i=0;i<a.length;i+=4){
+      const delta=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])
+      if(delta>100&&++count>=6)return true
+    }
+    return false
+  }
+  function scan(manual){
+    if(!stream||!area||region.open)return
+    if(dialog.open||editing||drag!==null||(!manual&&sel!==null)){
+      baseline=null
+      return status(manual?'请先完成编辑或拖动，再点立即更新。':'正在编辑或操作，监看暂停。结束操作后自动恢复。')
+    }
+    if(video.readyState<2||stream.getVideoTracks()[0].muted){
+      baseline=null
+      return status(manual?'共享画面暂不可用，请稍后再点立即更新。':'等待共享画面恢复…')
+    }
+    if(video.videoWidth!==sourceW||video.videoHeight!==sourceH){
+      clearInterval(tick)
+      return status('共享窗口尺寸已变化，请重新框选。')
+    }
+    const rect=area.map((n,i)=>n*(i%2?sourceH:sourceW))
+    if(!manual){
+      pixels.drawImage(video,...rect,0,0,150,240)
+      const data=pixels.getImageData(0,0,150,240).data
+      if(changed(data,baseline)){
+        baseline=data
+        since=performance.now()
+        return status('监看中 · 等待画面稳定 1 秒…')
+      }
+      if(performance.now()-since<1000)return
+      if(!changed(data,processed))return status(lastMessage)
+      processed=data
+    }
+    const image=document.createElement('canvas')
+    const scale=Math.min(1,1800/Math.max(rect[2],rect[3]))
+    image.width=Math.round(rect[2]*scale)
+    image.height=Math.round(rect[3]*scale)
+    const context=image.getContext('2d')
+    context.drawImage(video,...rect,0,0,image.width,image.height)
+    const detected=locateBoard(context.getImageData(0,0,image.width,image.height))
+    if(!detected){
+      lastMessage='未找到完整棋盘，保留原局面。请检查选区或重新框选。'
+      return status(lastMessage)
+    }
+    photo=image
+    points=detected
+    prepare()
+    guess()
+    const next=draft
+    photo=null
+    reset()
+    if(!next.slots.some(Boolean)){
+      lastMessage='未识别到上阵伙伴，保留原局面。请重新框选或手动导入。'
+      return status(lastMessage)
+    }
+    const signature=JSON.stringify([next.foes,next.slots.slice(0,10)])
+    if(manual||signature!==previousBoard){
+      previousBoard=signature
+      next.slots.splice(10,3,...s.slots.slice(10))
+      next.frozen=s.frozen
+      save()
+      s=next
+      sel=null
+      lines=[]
+      updates++
+      render()
+    }
+    lastMessage=(manual?'手动更新完成':'监看中')+' · 已同步 '+updates+' 次。请核对血量、等级和休息区，数字仅试识别 1～4。'
+    status(lastMessage)
+  }
+  let lastMessage=''
+  function readFrame(manual){
+    try{scan(manual)}catch{stop('画面读取失败，已停止共享。请重新选择窗口。')}
+  }
+  function setMode(){
+    clearInterval(tick)
+    baseline=processed=previousBoard=null
+    const manual=$('manualMode').checked
+    $('refreshNow').hidden=!manual
+    $('refreshNow').disabled=!stream||!area
+    if(!stream||!area)return status(manual?'请先点击监看区域并框选棋盘，再点立即更新。':'')
+    if(manual)return status('手动模式 · 共享仍在进行，仅在点击立即更新时识别。')
+    tick=setInterval(()=>readFrame(false),150)
+    status('监看中 · 等待画面稳定 1 秒…')
+  }
+  $('manualMode').onchange=$('autoMode').onchange=setMode
+  $('refreshNow').onclick=()=>readFrame(true)
+  setMode()
+  $('startRegion').onclick=()=>{
+    if(!area||!stream)return
+    region.close()
+    view.width=still.width=1
+    $('reframe').hidden=$('stopWatch').hidden=false
+    setMode()
+  }
 })()

@@ -41,9 +41,61 @@ h3{font-size:14px;margin:0 0 10px}.bar{font-size:12px;color:#ecc68c;margin:10px 
 #capture .row{justify-content:flex-start}
 #shotNote{color:#ffcf75}
 @media(max-width:690px){#capture .layout{display:block}#capture canvas{max-height:49dvh}#capture{padding:9px}}
+#region{background:#10272f;color:inherit;border:1px solid #547576;border-radius:16px;max-width:95vw;max-height:95dvh}
+#region::backdrop{background:#061318dc}
+#regionCanvas{display:block;max-width:100%;max-height:65dvh;touch-action:none;cursor:crosshair;margin:10px auto}
+#watchNote{max-width:70ch;color:#ffda76}
+#watchPanel{margin-top:12px}
+#watchPanel input{width:auto;accent-color:#73f5d6}
+#refreshNow{background:#88e7cb;color:#10272f;font-weight:700}
+#offline{color:#91e9d6}
+#notice{margin:0 0 16px;padding:10px 14px;border:1px solid #856736;border-radius:10px;background:#392f21;color:#ffe0a2;text-align:center;font-size:14px}
+#helpButton{color:#91ead5;border-color:#49958b}
+#guide{width:min(510px,94vw);max-height:90dvh;color:#ecfaf5;background:#10272f;border:1px solid #47716f;border-radius:18px;padding:0;box-shadow:0 22px 80px #0007}
+#guide::backdrop{background:#041017bf}
+#guide article{padding:20px clamp(16px,4vw,26px) 4px}
+#guide h2{margin:0;font-size:21px}
+#guide ol{padding:0;list-style:none;counter-reset:step}
+#guide li{position:relative;padding-left:38px;margin:16px 0;counter-increment:step}
+#guide li::before{content:counter(step);position:absolute;left:0;top:0;text-align:center;width:26px;line-height:26px;border-radius:50%;background:#204a49;color:#94ead2;font-weight:bold}
+#guide p{font-size:14px;margin:4px 0;color:#c2d6d8}
+#guide .example{display:inline-block;padding:1px 7px;border-radius:5px;font-weight:bold;color:#10272f;background:#73f5d6}
+#guide .example:last-child{background:#ffcf64}
+#guide footer{position:sticky;bottom:0;background:#10272f;padding:12px 20px;border-top:1px solid #37545a;text-align:right}
+#guideDone{color:#10272f;background:#91ead5;font-weight:bold;padding-inline:24px}
 </style>
 <main>
-<header><h1>走江踏浪</h1><div class="row"><button id="importShot">导入截图</button><button id="undo">↶ 撤销</button><button id="restart">重新开局</button><button id="edit">编辑棋盘</button></div></header>
+<p id="notice">土豆服务器，人多了会限流，仅供群友使用，请勿大范围传播</p>
+<header><h1>走江踏浪</h1><div class="row"><button id="helpButton" aria-haspopup="dialog">使用说明</button><button id="importShot">导入截图</button><button id="undo">↶ 撤销</button><button id="restart">重新开局</button><button id="edit">编辑棋盘</button></div></header>
+<dialog id="guide" aria-labelledby="guideTitle">
+<article>
+<header><h2 id="guideTitle">走江踏浪 · 使用说明</h2><button id="guideClose" aria-label="关闭使用说明" autofocus>✕</button></header>
+<ol>
+<li><strong>框选游戏棋盘</strong><p>点「监看区域」，选择游戏窗口。框住 6 行邪祟和 2 行上阵伙伴，四边稍留空白，再点「确认选区」。</p></li>
+<li><strong>选择更新方式</strong><p>自动模式等画面稳定 1 秒后识别。手动模式下，等游戏动画结束，点「立即更新」。切换模式不用重新框选。</p></li>
+<li><strong>核对棋子和休息区</strong><p>目前只试识别数字 1～4。点「编辑棋盘」修正血量和等级，选择休息区格数，补上候场伙伴和剩余符咒，再点「完成编辑」。</p></li>
+<li><strong>在游戏里执行推荐</strong><p>把 <span class="example">起</span> 格的伙伴拖到 <span class="example">放</span> 格。如提示用符，先按文字操作。工具只给建议，不会替你操作游戏。</p></li>
+</ol>
+<p><strong>无法共享窗口？</strong> 点「导入截图」或按 Ctrl+V 粘贴图片。也可以直接编辑棋盘手动摆局。</p>
+<p>画面仅在本地处理。用完请点「停止监看」结束共享。</p>
+</article>
+<footer><button id="guideDone">知道了</button></footer>
+</dialog>
+<div class="row" id="watchPanel">
+<div class="row"><button id="watch">监看区域</button>
+<label><input name="watchMode" type="radio" id="autoMode" checked> 自动 · 稳定 1 秒</label>
+<label><input name="watchMode" type="radio" id="manualMode"> 手动</label>
+<button id="refreshNow" hidden disabled>立即更新</button></div>
+<div><button id="reframe" hidden>重新框选</button> <button id="stopWatch" hidden>停止监看</button></div></div>
+<p id="watchNote" role="status"></p>
+<a hidden id="offline" download="走江踏浪.html" href="./">下载单文件版，用桌面浏览器打开</a>
+<dialog id="region" aria-label="框选监看区域">
+<h3>拖动框选整个棋盘</h3>
+<p>包含 6 行邪祟和 2 行伙伴，四边稍留空白。避开聊天、计时器和本工具窗口。</p>
+<canvas id="regionCanvas"></canvas>
+<div class="row"><button id="abortRegion">取消并停止共享</button><button id="startRegion" disabled>确认选区</button></div>
+<p>识别成功后替换棋盘并推荐，关闭随机刷怪。仅本地处理，休息区和资源沿用手动设置。仅试识别数字 1～4。</p>
+</dialog>
 <dialog id="capture" aria-label="导入游戏截图">
 <header><h3>从截图导入 · 本地处理</h3><button id="cancelShot">取消</button></header>
 <div class="layout">

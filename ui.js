@@ -201,4 +201,16 @@ $('edit').onclick=()=>{
   editing=!editing;sel=null;render()
 }
 $('clear').onclick=()=>{save();s.slots.fill(null);s.foes=[];render()}
+const guide=$('guide')
+$('helpButton').onclick=()=>{
+  guide.showModal()
+  guide.scrollTop=0
+}
+$('guideDone').onclick=$('guideClose').onclick=()=>guide.close()
+guide.onclose=()=>{
+  try{localStorage.setItem('zjtl.guide.v1','seen')}catch{}
+}
+let seenGuide=false
+try{seenGuide=localStorage.getItem('zjtl.guide.v1')==='seen'}catch{}
+if(!seenGuide)guide.showModal()
 render()
