@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>走江踏浪 · 回合推演</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#154346,#091820 65%);color:#e9f6ed;font:14px/1.55 system-ui,"Microsoft YaHei";min-height:100vh}
+main{max-width:860px;margin:auto;padding:22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+h1{font-size:25px;margin:0;letter-spacing:3px}small,label,p,summary{color:#a9c3c4;font-size:13px}small{letter-spacing:2px}section{display:grid;grid-template-columns:1.24fr 1fr;gap:24px;margin-top:18px}
+button,input,select{font:inherit;color:inherit;background:#183139;border:1px solid #365059;border-radius:9px;padding:8px 12px;cursor:pointer}
+button:hover:not(:disabled),.on{border-color:#85eed6;color:#85eed6}button:disabled{opacity:.45;cursor:default}input{width:74px;padding:5px}select{padding:5px}input[type=checkbox]{width:auto;accent-color:#76e3bb}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;position:relative}
+#sea{aspect-ratio:5/6;grid-template-rows:repeat(6,1fr)}
+#deck,#bench{margin-top:7px}
+.cell{padding:0;position:relative;display:grid;place-content:center;background:#174244;border-color:#275555;line-height:1.15;min-width:0}
+.cell:nth-child(even){background:#194849}
+#deck .cell,#bench .cell{aspect-ratio:1;width:100%;background:#564733;border-color:#836840}
+#bench .cell{background:#213440;border-color:#385464}
+.cell.selected{box-shadow:inset 0 0 0 3px #ffce78}
+#deck .legal{border:2px dashed #a1edbf}
+.cell i{font: bold clamp(20px,4vh,34px)/1 system-ui;font-style:normal}
+.cell b{font-size:12px;color:#fff;display:block;margin-top:3px}
+.cell.giant{background:#583e50;border-color:#b57886}
+.fish,.giant{color:#ff9c94}.map,.box,.bolt{color:#ffce75}.wave{color:#82e2fd}
+.card{background:#10272fed;border:1px solid #2b454a;border-radius:15px;padding:16px;margin-bottom:12px}
+.stats b{font-size:24px;display:block;font-variant-numeric:tabular-nums;color:white}
+h3{font-size:14px;margin:0 0 10px}.bar{font-size:12px;color:#ecc68c;margin:10px 0 4px;letter-spacing:2px}
+#msg{color:#94ead2;margin:10px 0;min-height:22px}summary{cursor:pointer}p{margin:8px 0}
+#tools button{padding:6px 10px}label{display:inline-block;margin:4px 0}#history{font-size:13px;color:#acc6c6;overflow-wrap:anywhere}
+#bench .locked{font-size:11px;color:#81959d}#bench{margin-bottom:12px}
+@media(max-width:670px){section{display:flex;flex-direction:column;gap:6px}main{padding:12px}.card{padding:12px}h1{font-size:19px}header button{padding:6px}aside{display:contents}.stats{order:-2}#control{order:-1}.cell i{font-size:24px}}
+.hint{--accent:#73f5d6;position:relative;outline:3px solid var(--accent);outline-offset:-3px;box-shadow:inset 0 0 22px #67ffe440}
+.hint.to{--accent:#ffcf64;box-shadow:inset 0 0 22px #ffcf6466}
+.cell.hint::after{content:attr(data-tag);position:absolute;top:0;left:0;background:var(--accent);color:#10272f;font:bold 12px/20px system-ui;width:20px;border-radius:7px 0}
+#tip{color:#ffdc91;margin:5px 0 12px;font-weight:600}
+#tip small{display:block;letter-spacing:0;font-weight:400;margin-top:4px}
+</style>
+<main>
+<header><h1>走江踏浪</h1><div class="row"><button id="undo">↶ 撤销</button><button id="restart">重新开局</button><button id="edit">编辑棋盘</button></div></header>
+<section>
+<div>
+<div class="grid" id="sea"></div>
+<div class="bar">上阵区　·　总火力 <span id="atk"></span>　·　邪祟剩余血量 <span id="load"></span></div><div class="grid" id="deck"></div>
+<div class="bar">休息区</div><div class="grid" id="bench"></div>
+</div>
+<aside>
+<div class="card row stats"><label>回合<b id="turn"></b></label><label>积分<b id="score"></b></label><label>饮料<b id="energy"></b></label></div>
+<div class="card" id="control">
+<div id="play"><label><input type="checkbox" id="assist" checked> 推荐操作</label>
+<div id="tip" aria-live="polite"></div>
+<div class="row"><button id="fire"></button><button id="ice"></button></div></div>
+<div id="editor" hidden>
+<div class="row" id="tools"></div>
+<label>等级 <input id="lv" type="number" min="1" max="10" value="1"></label>
+<label>剩余血量 <input id="hp" type="number" min="1" value="1"></label>
+<label>初始血量 <input id="maxhp" type="number" min="1" value="1"></label>
+<div id="values"></div>
+<div><label><input type="checkbox" id="pass"> 战令解锁休息区第 3 格</label></div>
+<button id="clear">清空棋子</button>
+</div>
+<div id="msg" role="status"></div><div id="history"></div>
+</div>
+<div class="card"><h3>伙伴与道具</h3>
+<p>秦璃先攻，李追远随后攻击。初始攻击力为 1，每升一级翻倍。</p>
+<p><strong class="bolt">李追远</strong>　单攻最近目标，可打碎道具</p>
+<p><strong class="wave">秦璃</strong>　贯穿整列邪祟，跳过道具</p>
+<p><strong class="map">▤ 追远密卷</strong> 产出李追远　<strong class="box">◈ 血瓷瓶</strong> 产出秦璃</p>
+<p><strong class="fish">◆ 邪祟　◢◣ 大型邪祟</strong>　数字为剩余血量</p>
+<p>拖动或点选两格完成操作。同类同级合成，最高 10 级。任一邪祟越过防线即结算。</p></div>
+<details class="card" open><summary>推演设置</summary>
+<label><input type="checkbox" id="spawn">随机生成</label>
+<label>开局种子 <input id="seed" type="number" value="42"></label>
+<p>模拟刷怪随上阵总火力调整。邪祟剩余血量达到总火力的 2 倍时暂停增援，道具仍可出现。总火力不含休息区和贯穿额外伤害。</p>
+<p>邪祟和道具只从第一行进入。大型邪祟占 2×2 格。道具随队移动，越线消失。火焰符击杀计分。休息区可直接合成，不能换回。</p>
+</details>
+</aside></section></main>
+<script src="engine.js"></script><script src="solver.js"></script><script src="ui.js"></script></html>

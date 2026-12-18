@@ -1,0 +1,9 @@
+/release-*/
+/verify-*/
+/deploy-test-*/
+*.zip
+node_modules/
+.env*
+*.pem
+*.key
+
